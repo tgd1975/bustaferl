@@ -40,7 +40,11 @@ zusätzlich im Actions-Tab von Hand starten („Run workflow").
 
 Der Workflow prüft, dass beide Dateien entstanden sind und dass die exe die
 Dateibeschreibung „YT-Fenster" trägt. Unter diesem Namen zeigt Windows die
-App an.
+App an. Anschließend startet er genau diese zwei Dateien aus einem leeren
+Ordner auf dem Runner. Der Test gilt erst als bestanden, wenn das Log eine
+abgeschlossene Navigation zur Google-Anmeldeseite zeigt. Der Publish legt
+noch weitere Dateien ab (WPF-DLLs, XML-Doku). Die App braucht sie nicht,
+deshalb kommen sie nicht ins Artefakt.
 
 Kompilierprüfung ohne Windows (optional) mit dem .NET 8 SDK von Microsoft:
 
