@@ -1,0 +1,54 @@
+name: YT-Fenster
+
+# Baut die Windows-App aus yt-fenster/ (unabhängig von der ESP32-Firmware).
+# Ergebnis: Artefakt "YTFenster-win-x64" mit YTFenster.exe + WebView2Loader.dll.
+
+on:
+  push:
+    paths:
+      - "yt-fenster/**"
+      - ".github/workflows/yt-fenster.yml"
+  pull_request:
+    paths:
+      - "yt-fenster/**"
+      - ".github/workflows/yt-fenster.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: yt-fenster
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish (self-contained, single file, win-x64)
+        run: dotnet publish src/YTFenster.csproj -c Release -o out
+
+      - name: Ausgabe prüfen
+        run: |
+          Get-ChildItem out | Format-Table Name, Length -AutoSize
+          foreach ($f in 'YTFenster.exe', 'WebView2Loader.dll') {
+            if (-not (Test-Path "out/$f")) { throw "$f fehlt in der Publish-Ausgabe" }
+          }
+          $v = (Get-Item out/YTFenster.exe).VersionInfo
+          "Dateibeschreibung: $($v.FileDescription)"
+          "Produkt:           $($v.ProductName) $($v.ProductVersion)"
+          if ($v.FileDescription -ne 'YT-Fenster') { throw "Versionsinfo fehlt in der exe" }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YTFenster-win-x64
+          path: |
+            yt-fenster/out/YTFenster.exe
+            yt-fenster/out/WebView2Loader.dll
+          if-no-files-found: error
