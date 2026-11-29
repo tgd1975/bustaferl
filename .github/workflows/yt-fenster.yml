@@ -36,7 +36,7 @@ jobs:
 
       - name: Ausgabe prüfen
         run: |
-          Get-ChildItem out | Format-Table Name, Length -AutoSize
+          Get-ChildItem out -Recurse -File | Format-Table FullName, Length -AutoSize | Out-String -Width 300
           foreach ($f in 'YTFenster.exe', 'WebView2Loader.dll') {
             if (-not (Test-Path "out/$f")) { throw "$f fehlt in der Publish-Ausgabe" }
           }
@@ -44,6 +44,34 @@ jobs:
           "Dateibeschreibung: $($v.FileDescription)"
           "Produkt:           $($v.ProductName) $($v.ProductVersion)"
           if ($v.FileDescription -ne 'YT-Fenster') { throw "Versionsinfo fehlt in der exe" }
+
+      # Startet genau die Dateien, die ins Artefakt kommen, aus einem leeren
+      # Ordner und wartet, bis das Log eine abgeschlossene Navigation zeigt.
+      # Prüft: .NET-Host startet ohne fehlende Dateien, WebView2Loader.dll
+      # wird gefunden, WebView2 initialisiert, Log wird geschrieben.
+      - name: Starttest mit den Artefakt-Dateien
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'starttest'
+          New-Item -ItemType Directory -Force $dir | Out-Null
+          Copy-Item out/YTFenster.exe, out/WebView2Loader.dll $dir
+          $log = Join-Path $env:LOCALAPPDATA 'YTFenster\YTFenster.log'
+          $err = Join-Path $env:RUNNER_TEMP 'starttest-stderr.txt'
+          $p = Start-Process -FilePath (Join-Path $dir 'YTFenster.exe') -WorkingDirectory $dir `
+                 -RedirectStandardError $err -PassThru
+          $ok = $false
+          for ($i = 0; $i -lt 90; $i++) {
+            Start-Sleep -Seconds 1
+            if ((Test-Path $log) -and (Select-String -Path $log -Pattern 'NAV-OK|NAV-FEHLER' -Quiet)) { $ok = $true; break }
+            if ($p.HasExited) { break }
+          }
+          Start-Sleep -Seconds 3
+          "--- Log ---"
+          if (Test-Path $log) { Get-Content $log } else { "(kein Log)" }
+          "--- stderr ---"
+          if (Test-Path $err) { Get-Content $err }
+          if ($p.HasExited) { "Prozess beendet, Exit-Code $($p.ExitCode)" } else { Stop-Process -Id $p.Id -Force }
+          Get-Process msedgewebview2 -ErrorAction SilentlyContinue | Stop-Process -Force
+          if (-not $ok) { throw "Starttest fehlgeschlagen" }
 
       - uses: actions/upload-artifact@v4
         with:
